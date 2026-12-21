@@ -1,0 +1,8 @@
+VST3 scan: 1 plug-in(s) in /tmp/build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+  name=PHYSIKA manufacturer=Physika Audio category=Fx inputs=0 outputs=0
+  @44100 Hz: params=2355 toggled=3 latency=60 rms=0.0694478 finite=1 state=14196 bytes
+  @48000 Hz: params=2355 toggled=3 latency=60 rms=0.0689951 finite=1 state=14196 bytes
+  editor: 1200x800
+  @96000 Hz: params=2355 toggled=3 latency=60 rms=0.0685088 finite=1 state=14196 bytes
+  @192000 Hz: params=2355 toggled=3 latency=60 rms=0.0679221 finite=1 state=14196 bytes
+VST3 host test passed

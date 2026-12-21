@@ -1,0 +1,48 @@
+PHYSIKA DSP test suite
+- Parameter registry
+  274 parameters, 113 modulation destinations
+- Oversampler latency and pass-band
+- Module contracts: audible / mix=0 / bypass / stereo / all sample rates
+- Doppler: pitch rises on approach, falls on departure
+  pitch ratio range 0.896 .. 1.131 (theory 0.896 .. 1.132)
+- Helmholtz: resonance follows f = freq / size
+- Larsen: self-oscillates above unity loop gain, stays bounded, decays below
+- Interference: 0 deg constructive, 180 deg destructive
+  constructive 0.353, destructive 0.0067 (-34.5 dB)
+- Dispersion: direction decides which band arrives first
+  low-vs-high arrival difference: -164.2 / +154.1 samples
+- Diffraction: large obstacles shadow high frequencies
+- Refraction: gradient sign = upward shadow vs downward focusing
+- Beating: amplitude pulsates at the frequency difference
+- Absorption: DSP response equals the displayed model (GUI integrity)
+- Diffusion: density increases echo density
+- Shockwave: harmonics grow with intensity; oversampling reduces aliasing
+  THD 0.010 -> 0.070, alias reduction 4x vs 1x: 56.6 dB
+- Cavitation: bubbles only below the rarefaction threshold
+- Engine: default state is a latency-aligned bit-exact pass-through
+- Engine: serial (PRE) == single parallel branch
+- Engine: hybrid routing keeps every path sample-aligned
+- Engine: two parallel branches sum linearly
+- Engine: processing order matters for nonlinear chains
+- Engine: global controls (bypass, dry/wet, width, output)
+- Modulation: LFO and step sequencer move their destinations
+- Stability: maximum global feedback + every module + fuzzed parameters
+  20 s fuzzed, peak 0.86
+- Topology changes while running are click-safe (fade) and finite
+- Real-time safety: zero heap allocations inside process()
+- CPU cost per module (48 kHz stereo, 512-sample host blocks)
+  Doppler         1.22 % of one core
+  Helmholtz       0.76 % of one core
+  Larsen          0.72 % of one core
+  Interference    0.75 % of one core
+  Dispersion      1.65 % of one core
+  Diffraction     0.83 % of one core
+  Refraction      0.71 % of one core
+  Beating         0.81 % of one core
+  Absorption      0.71 % of one core
+  Diffusion       1.29 % of one core
+  Shockwave       1.52 % of one core
+  Cavitation      1.09 % of one core
+  engine idle     0.52 % (all modules off)
+
+1900 checks, 0 failures
