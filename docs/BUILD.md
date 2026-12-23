@@ -62,7 +62,7 @@ at strictness 10, and `auval` on macOS.
 
 ## Continuous integration
 `.github/workflows/build.yml` builds and tests on every push:
-Windows x64 (newest Visual Studio on the runner, MSVC), macOS 14 universal binary (VST3, AU, Standalone, plus
+Windows x64 (newest Visual Studio on the runner, MSVC), macOS (latest runner) universal binary (VST3, AU, Standalone, plus
 `auval`) and Ubuntu 24.04. Each job runs the DSP tests, the plug-in tests, the VST3 host test and
 pluginval at strictness 10, and uploads the plug-ins as build artefacts
 (Actions tab -> a run -> *Artifacts*).
