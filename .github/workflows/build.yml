@@ -1,0 +1,154 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC) - VST3 + Standalone
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --parallel
+
+      - name: DSP tests
+        run: build\Release\PhysikaDspTests.exe
+
+      - name: Plug-in integration tests
+        run: build\PhysikaPluginTests_artefacts\Release\PhysikaPluginTests.exe
+
+      - name: Load the built VST3 in a host
+        run: build\PhysikaPluginTests_artefacts\Release\PhysikaPluginTests.exe --host-vst3 build\PHYSIKA_artefacts\Release\VST3\PHYSIKA.vst3
+
+      - name: pluginval (strictness 10)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          New-Item -ItemType Directory -Force -Path pluginval-logs | Out-Null
+          .\pluginval\pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate build\PHYSIKA_artefacts\Release\VST3\PHYSIKA.vst3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: GUI snapshots
+        if: always()
+        run: build\PhysikaPluginTests_artefacts\Release\PhysikaPluginTests.exe --snapshots snapshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PHYSIKA-Windows-x64
+          path: |
+            build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+            build/PHYSIKA_artefacts/Release/Standalone/PHYSIKA.exe
+            pluginval-logs
+            snapshots
+
+  macos:
+    name: macOS universal (arm64 + x86_64) - VST3 + AU + Standalone
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Check universal binaries
+        run: |
+          lipo -info build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3/Contents/MacOS/PHYSIKA
+          lipo -info build/PHYSIKA_artefacts/Release/AU/PHYSIKA.component/Contents/MacOS/PHYSIKA
+
+      - name: DSP tests
+        run: build/PhysikaDspTests
+
+      - name: Plug-in integration tests
+        run: build/PhysikaPluginTests_artefacts/Release/PhysikaPluginTests
+
+      - name: Load the built VST3 in a host
+        run: build/PhysikaPluginTests_artefacts/Release/PhysikaPluginTests --host-vst3 build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+
+      - name: auval (Logic Pro validation)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/PHYSIKA_artefacts/Release/AU/PHYSIKA.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 5
+          auval -v aumf Phy1 Phyk
+
+      - name: pluginval (strictness 10)
+        run: |
+          curl -L -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          mkdir -p pluginval-logs
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate ~/Library/Audio/Plug-Ins/Components/PHYSIKA.component
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PHYSIKA-macOS-universal
+          path: |
+            build/PHYSIKA_artefacts/Release/VST3
+            build/PHYSIKA_artefacts/Release/AU
+            build/PHYSIKA_artefacts/Release/Standalone
+            pluginval-logs
+
+  linux:
+    name: Linux x64 - VST3 + Standalone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev \
+            libgl1-mesa-dev xvfb
+
+      - name: Configure
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build (Release)
+        run: cmake --build build
+
+      - name: DSP tests
+        run: build/PhysikaDspTests
+
+      - name: Plug-in integration tests
+        run: xvfb-run -a build/PhysikaPluginTests_artefacts/Release/PhysikaPluginTests
+
+      - name: Load the built VST3 in a host
+        run: xvfb-run -a build/PhysikaPluginTests_artefacts/Release/PhysikaPluginTests --host-vst3 build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+
+      - name: pluginval (strictness 10)
+        run: |
+          curl -L -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Linux.zip
+          unzip -q pluginval.zip
+          mkdir -p pluginval-logs
+          xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate build/PHYSIKA_artefacts/Release/VST3/PHYSIKA.vst3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PHYSIKA-Linux-x64
+          path: |
+            build/PHYSIKA_artefacts/Release/VST3
+            build/PHYSIKA_artefacts/Release/Standalone
+            pluginval-logs

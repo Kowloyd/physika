@@ -1,13 +1,14 @@
 // PHYSIKA - FactoryPresets.cpp
-// 48 hand-designed presets, 4 per category. Every preset is a distinct configuration of modules,
+// 300 presets: 48 core presets (4 per category) + 252 extended (FactoryPresetsExtended.inc, 21 per category). Every preset is a distinct configuration of modules,
 // routing and modulation (verified by the test suite: unique states, finite and audible output).
 // Lane values: 0 PRE, 1 A, 2 B, 3 C, 4 D, 5 POST.
 // Mod sources: 1-4 LFO, 5-6 Env, 7-8 Random, 9 Step Seq, 10 MIDI CC.
 #include "FactoryPresets.h"
+#include <algorithm>
 
 namespace physika
 {
-const std::vector<FactoryPreset>& factoryPresets()
+const std::vector<FactoryPreset>& factoryPresetsUntrimmed()
 {
     static const std::vector<FactoryPreset> bank = {
         // ===================== ACOUSTIC PHYSICS =====================
@@ -68,7 +69,7 @@ const std::vector<FactoryPreset>& factoryPresets()
             { "dfs_on", 1 }, { "dfs_time", 120 }, { "dfs_reflection", 70 }, { "dfs_density", 100 }, { "dfs_mix", 55 }, { "dfs_width", 160 },
             { "shk_on", 1 }, { "shk_order", 0 }, { "shk_intensity", 25 }, { "shk_mix", 40 } }, {} },
         { "Approaching Threat", "Cinematic",
-          { { "dop_on", 1 }, { "dop_trajectory", 2 }, { "dop_speed", 6 }, { "dop_distance", 2 }, { "dop_depth", 100 },
+          { { "dop_on", 1 }, { "dop_trajectory", 2 }, { "dop_speed", 6 }, { "dop_distance", 4 }, { "dop_depth", 65 },
             { "lar_on", 1 }, { "lar_lane", 5 }, { "lar_feedback", 85 }, { "lar_freq", 180 }, { "lar_mix", 20 } }, {} },
         { "Tension Beats", "Cinematic",
           { { "bea_on", 1 }, { "bea_diff", 0.35f }, { "bea_rate", 0.05f }, { "bea_depth", 100 }, { "bea_ratio", 3 }, { "bea_stereo", 0.4f },
@@ -176,7 +177,39 @@ const std::vector<FactoryPreset>& factoryPresets()
             { "dfs_on", 1 }, { "dfs_lane", 2 }, { "dfs_time", 60 }, { "brb_pan", 80 },
             { "ref_on", 1 }, { "ref_lane", 3 }, { "brc_pan", -30 }, { "dif_on", 1 }, { "dif_lane", 4 }, { "brd_pan", 30 },
             { "sum_mode", 1 } }, {} },
+
+        // ===================== EXTENDED BANK (21 per category) =====================
+        #include "FactoryPresetsExtended.inc"
     };
+    return bank;
+}
+
+namespace
+{
+    struct Trim { const char* name; float dB; };
+    // Output trims measured by tools/presets/calibrate.cpp: each preset plays back at roughly
+    // the loudness of its input with peaks below -1 dBFS on the reference material.
+    const Trim kTrims[] = {
+        #include "FactoryPresetsTrim.inc"
+    };
+}
+
+const std::vector<FactoryPreset>& factoryPresets()
+{
+    static const std::vector<FactoryPreset> bank = []
+    {
+        auto b = factoryPresetsUntrimmed();
+        for (auto& p : b)
+            for (const auto& t : kTrims)
+                if (p.name == t.name && t.dB != 0.0f)
+                {
+                    float base = 0.0f;
+                    for (auto it = p.values.begin(); it != p.values.end(); ++it)
+                        if (it->first == "out_gain") { base = it->second; p.values.erase (it); break; }
+                    p.values.push_back ({ "out_gain", std::max (-36.0f, std::min (12.0f, base + t.dB)) });
+                }
+        return b;
+    }();
     return bank;
 }
 } // namespace physika

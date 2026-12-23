@@ -278,13 +278,29 @@ void PhysikaProcessor::resetToDefaults()
 
 void PhysikaProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = captureState().createXml()) copyXmlToBinary (*xml, destData);
+    auto state = captureState();
+    // the other A/B slot is saved with the session
+    juce::ValueTree ab ("ABCompare");
+    ab.setProperty ("isB", abIsB, nullptr);
+    if (abOther.isValid()) ab.appendChild (abOther.createCopy(), nullptr);
+    state.appendChild (ab, nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
 void PhysikaProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
-        restoreState (juce::ValueTree::fromXml (*xml), false);
+    {
+        auto state = juce::ValueTree::fromXml (*xml);
+        auto ab = state.getChildWithName ("ABCompare");
+        if (ab.isValid())
+        {
+            abIsB = (bool) ab.getProperty ("isB", false);
+            abOther = ab.getNumChildren() > 0 ? ab.getChild (0).createCopy() : juce::ValueTree();
+            state.removeChild (ab, nullptr);
+        }
+        restoreState (state, false);
+    }
 }
 
 //==============================================================================

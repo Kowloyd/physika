@@ -59,3 +59,18 @@ xvfb-run build/PhysikaPluginTests_artefacts/Release/PhysikaPluginTests --snapsho
 ```
 Recommended extra validation per platform: [pluginval](https://github.com/Tracktion/pluginval)
 at strictness 10, and `auval` on macOS.
+
+## Continuous integration
+`.github/workflows/build.yml` builds and tests on every push:
+Windows x64 (Visual Studio 2022, MSVC), macOS 14 universal binary (VST3, AU, Standalone, plus
+`auval`) and Ubuntu 24.04. Each job runs the DSP tests, the plug-in tests, the VST3 host test and
+pluginval at strictness 10, and uploads the plug-ins as build artefacts
+(Actions tab -> a run -> *Artifacts*).
+
+## Regenerating the factory bank
+```bash
+python3 tools/presets/design_presets.py              # -> Source/plugin/FactoryPresetsExtended.inc
+g++ -std=c++17 -O2 -I Source/dsp tools/presets/calibrate.cpp Source/plugin/FactoryPresets.cpp \
+    Source/dsp/*.cpp Source/dsp/modules/*.cpp -o calibrate
+./calibrate Source/plugin/FactoryPresetsTrim.inc      # measures all presets, writes output trims
+```

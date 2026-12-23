@@ -3,6 +3,9 @@
 // Build: part of the CMake project (target PhysikaDspTests) or standalone:
 //   g++ -std=c++17 -O2 -I Source/dsp Tests/DspTests.cpp Source/dsp/*.cpp Source/dsp/modules/*.cpp -o dsp_tests
 #include "PhysikaEngine.h"
+#include "../Source/plugin/FactoryPresets.h"
+#include <map>
+#include <set>
 
 #include <chrono>
 #include <cstdio>
@@ -646,6 +649,78 @@ static void testEngine()
 }
 
 //==============================================================================
+static void applyFactory (PhysikaEngine& e, const FactoryPreset& fp)
+{
+    const auto& reg = ParamRegistry::get();
+    for (int i = 0; i < reg.size(); ++i) e.setParameter (i, reg[i].defaultValue);
+    for (auto& kv : fp.values) e.setParameter (reg.indexOf (kv.first), kv.second);
+    int slot = 0;
+    for (auto& m : fp.mods)
+    {
+        const int target = reg.indexOf (m.destinationId); int di = 0;
+        for (size_t k = 1; k < reg.modDestinations().size(); ++k) if (reg.modDestinations()[k] == target) di = (int) k;
+        e.setParameter (reg.slot[slot].source, (float) m.source); e.setParameter (reg.slot[slot].destination, (float) di);
+        e.setParameter (reg.slot[slot].depth, m.depth); ++slot;
+    }
+    e.reset();
+}
+
+static void testFactoryBank()
+{
+    section ("Factory bank: 300 presets, 25 per category, valid, unique");
+    const auto& reg = ParamRegistry::get();
+    const auto& bank = factoryPresets();
+    CHECK (bank.size() == 300, "bank has %zu presets", bank.size());
+    std::map<std::string, int> perCat; std::set<std::string> names; std::set<std::vector<float>> states;
+    for (auto& fp : bank)
+    {
+        ++perCat[fp.category];
+        CHECK (names.insert (fp.name).second, "duplicate name %s", fp.name.c_str());
+        std::vector<float> st ((size_t) reg.size());
+        for (int i = 0; i < reg.size(); ++i) st[(size_t) i] = reg[i].defaultValue;
+        for (auto& kv : fp.values)
+        {
+            const int i = reg.indexOf (kv.first);
+            CHECK (i >= 0, "%s: unknown id %s", fp.name.c_str(), kv.first.c_str());
+            if (i >= 0) { CHECK (kv.second >= reg[i].minValue && kv.second <= reg[i].maxValue, "%s: %s out of range", fp.name.c_str(), kv.first.c_str()); st[(size_t) i] = reg[i].snap (kv.second); }
+        }
+        for (auto& m : fp.mods)
+        {
+            const int i = reg.indexOf (m.destinationId);
+            CHECK (i >= 0 && reg[i].modulatable, "%s: bad mod destination %s", fp.name.c_str(), m.destinationId.c_str());
+            st.push_back ((float) m.source); st.push_back ((float) i); st.push_back (m.depth);
+        }
+        CHECK (states.insert (st).second, "%s duplicates another preset", fp.name.c_str());
+    }
+    CHECK (perCat.size() == 12, "%zu categories", perCat.size());
+    for (auto& kv : perCat) CHECK (kv.second == 25, "%s has %d presets", kv.first.c_str(), kv.second);
+
+    section ("Factory bank: every preset finite, audible and level-safe on an unseen test signal (+/- 14 dB, peak < +3 dBFS at -6 dBFS input)");
+    const double sr = 48000.0;
+    Signal in = makeTestSignal (sr, 3.0, 21);
+    { float pk = 0; for (size_t i = 0; i < in.L.size(); ++i) pk = std::max (pk, std::max (std::fabs (in.L[i]), std::fabs (in.R[i])));
+      for (size_t i = 0; i < in.L.size(); ++i) { in.L[i] *= 0.5f / pk; in.R[i] *= 0.5f / pk; } } // input peaks at -6 dBFS
+    const float dryRms = std::sqrt (0.5f * (rms (in.L) * rms (in.L) + rms (in.R) * rms (in.R)));
+    int loud = 0, quiet = 0; float worstHi = -100, worstLo = 100;
+    for (auto& fp : bank)
+    {
+        PhysikaEngine e; e.prepare (sr, 512); applyFactory (e, fp);
+        TransportInfo t; t.isPlaying = true;
+        const Signal y = runEngine (e, in, 512, t);
+        CHECK (allFinite (y, 4.0f), "%s not finite/bounded", fp.name.c_str());
+        const float wetRms = std::sqrt (0.5f * (rms (y.L) * rms (y.L) + rms (y.R) * rms (y.R)));
+        const float diff = gainToDb (wetRms / dryRms);
+        float pk = 0; for (size_t i = 0; i < y.L.size(); ++i) pk = std::max (pk, std::max (std::fabs (y.L[i]), std::fabs (y.R[i])));
+        worstHi = std::max (worstHi, diff); worstLo = std::min (worstLo, diff);
+        if (diff > 6.0f) ++loud;
+        if (diff < -6.0f) ++quiet;
+        CHECK (std::fabs (diff) <= 14.0f, "%s level %+.1f dB vs dry", fp.name.c_str(), diff);
+        CHECK (pk < 1.413f, "%s peak %.2f (> +3 dBFS for a -6 dBFS input)", fp.name.c_str(), pk);
+    }
+    std::printf ("  level vs dry: %+.1f .. %+.1f dB over %zu presets (%d above +6 dB, %d below -6 dB)\n", worstLo, worstHi, bank.size(), loud, quiet);
+}
+
+//==============================================================================
 static void testPerformance()
 {
     section ("CPU cost per module (48 kHz stereo, 512-sample host blocks)");
@@ -676,6 +751,7 @@ int main()
     testModuleContracts();
     testPhysics();
     testEngine();
+    testFactoryBank();
     testPerformance();
     std::printf ("\n%d checks, %d failures\n", gChecks, gFailures);
     return gFailures == 0 ? 0 : 1;

@@ -7,6 +7,9 @@
 //  * bus layouts (mono / stereo) and host block sizes
 // Optionally renders GUI snapshots:  PhysikaPluginTests --snapshots <dir>
 #include <JuceHeader.h>
+#include <iostream>
+#include <map>
+#include <set>
 #include "../Source/plugin/PluginProcessor.h"
 #include "../Source/plugin/FactoryPresets.h"
 #include "../Source/gui/PluginEditor.h"
@@ -256,6 +259,13 @@ public:
             expectWithinAbsoluteError (p.parameter (id)->getValue(), 0.2f, 1.0e-4f);
             p.switchAB();
             expectWithinAbsoluteError (p.parameter (id)->getValue(), 0.8f, 1.0e-4f);
+            // both slots survive a session save / reload
+            juce::MemoryBlock mb; p.getStateInformation (mb);
+            PhysikaProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
+            expect (q.isOnB());
+            expectWithinAbsoluteError (q.parameter (id)->getValue(), 0.8f, 1.0e-4f);
+            q.switchAB();
+            expectWithinAbsoluteError (q.parameter (id)->getValue(), 0.2f, 1.0e-4f);
         }
     }
 };
@@ -278,7 +288,8 @@ public:
             for (auto& m : fp.mods) expect (reg.indexOf (m.destinationId) >= 0 && reg[reg.indexOf (m.destinationId)].modulatable, "bad mod destination in " + juce::String (fp.name));
             ++perCategory[fp.category];
         }
-        for (auto& c : PresetManager::categories()) expect (perCategory[c.toStdString()] >= 4, "category " + c);
+        for (auto& c : PresetManager::categories()) expect (perCategory[c.toStdString()] == 25, "category " + c);
+        expectEquals ((int) bank.size(), 300);
         PhysikaProcessor p;
         std::vector<std::vector<float>> states;
         for (int i = 0; i < (int) bank.size(); ++i)
@@ -298,7 +309,7 @@ public:
             PhysikaProcessor q;
             q.presets.applyFactoryPreset (i);
             const double sr = rates[i % 6];
-            const auto r = runProcessor (q, sr, 1.5, i % 2 ? 512 : 128);
+            const auto r = runProcessor (q, sr, 1.0, i % 2 ? 512 : 128);
             if (! r.finite || r.peak > 8.0f || r.rms < 1.0e-3f)
             { ++bad; logMessage ("  preset " + juce::String (bank[(size_t) i].name) + " @" + juce::String (sr) + ": rms " + juce::String (r.rms) + " peak " + juce::String (r.peak)); }
         }

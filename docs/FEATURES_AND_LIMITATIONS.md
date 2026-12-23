@@ -14,37 +14,41 @@
 * Global: input gain, output gain, dry/wet, master mix (scales every module's mix), stereo width,
   latency-compensated global bypass, input/output peak meters with peak hold.
 * Constant, reported latency (60 samples); mono→mono, mono→stereo, stereo→stereo, stereo→mono.
-* Presets: 48 factory presets in 12 categories, user presets (save, overwrite, rename, delete,
+* Presets: 300 factory presets, 25 in each of the 12 categories, every one loudness-calibrated
+  (output trim measured on a reference programme), user presets (save, overwrite, rename, delete,
   categories, import, export, limit 300), versioned XML, complete state incl. routing, modulation and
   MIDI-learn map.
 * MIDI learn on every knob (right-click), mapping saved with the state.
-* A/B comparison with copy, undo/redo, GUI scaling 50–150 % (menu + free resize with fixed aspect).
+* A/B comparison with copy (both slots saved with the session), undo/redo, GUI scaling 50–150 % (menu + free resize with fixed aspect).
 * GUI: rack-style instrument look (panels, screws, aluminium rails, black knobs with white pointers,
   amber LEDs, 7-segment preset display, vertical brand strip with bypass switch), model-driven
   visualisation per module, modulation rings on knobs, activity LEDs, meters.
 * Tests: DSP suite, plug-in suite (JUCE UnitTest), VST3 host-load test, GUI snapshot renderer.
+* Continuous integration (GitHub Actions): Windows x64 (MSVC), macOS universal binary with `auval`,
+  Linux; every job runs the test suites, the VST3 host test and pluginval at strictness 10.
 
 ## Known limitations (open items)
-1. **Factory bank: 48 presets, not 300.** The 48 are individually designed and tested; the
-   remaining 252 have **not** been generated, because filling the bank with variations would
-   break the "no copies" requirement. The format, categories and loader support any number.
-2. **Only the Linux VST3 and Standalone were built and tested.** Windows, macOS (both
-   architectures), AU, `auval` and Logic Pro have not been compiled or run; the code uses only
-   portable JUCE/C++ and CMake handles universal binaries, but that is not proof — see BUILD.md.
-3. pluginval has not been run.
+1. **No listening tests.** All 300 presets are checked by measurement (finite, bounded, unique,
+   level-safe, loudness-trimmed), not by ear. The 48 core presets were designed individually; the
+   252 extended presets were designed as compact recipes in `tools/presets/design_presets.py`
+   (deliberate module/routing/parameter choices per sound) and have not been tuned by ear.
+2. **No DAW session tests.** Logic Pro, Ableton Live, Cubase, Reaper, Pro Tools (AAX is not built)
+   have not been tried; validation is by `auval`, pluginval and JUCE's VST3 host code in CI.
+3. Loudness: trims match the RMS of the reference programme. On very different material the level
+   still varies by preset (measured spread on an unseen test signal: about -13 to +3 dB).
 4. Routing changes (lane, order, oversampling) use a 6 ms fade-out / fade-in of the wet path
-   (≈ 12 ms dip), not a true crossfade between two topologies.
+   (about 12 ms dip), not a true crossfade between two topologies.
 5. Oversampling exists for Shockwave and Cavitation. Larsen's saturation is not oversampled (it is
    a soft tanh inside a band-limited loop).
-6. Choice parameters (trajectory, material, oversampling, LFO wave, …) are not modulation
+6. Choice parameters (trajectory, material, oversampling, LFO wave, ...) are not modulation
    destinations.
 7. MIDI-learned CCs are applied to parameters on the message thread at 30 Hz (so they show up as
    host automation). For tighter timing use the *MIDI CC* modulation source (32-sample control rate).
-8. The A/B slots live in memory only (not saved with the session).
-9. The global feedback loop has a minimum delay of 5 ms (keeps it causal at the 32-sample control
+8. The global feedback loop has a minimum delay of 5 ms (keeps it causal at the 32-sample control
    rate).
-10. Interface text uses the system sans font (no embedded font).
-11. Undo transactions are closed every ~200 ms when no mouse drag is in progress, so a fast series
+9. Interface text uses the system sans font (no embedded font).
+10. Undo transactions are closed every ~200 ms when no mouse drag is in progress, so a fast series
     of separate clicks can be merged into one undo step.
-12. Refraction, Diffraction and Cavitation are physically *informed* approximations (documented in
+11. Refraction, Diffraction and Cavitation are physically *informed* approximations (documented in
     the source headers), not field simulations.
+12. The binaries are not code-signed or notarised (needs the owner's Apple / Windows certificates).

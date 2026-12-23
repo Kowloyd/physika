@@ -49,7 +49,7 @@ endif()
 
 if(PHYSIKA_BUILD_TESTS)
     enable_testing()
-    add_executable(PhysikaDspTests Tests/DspTests.cpp)
+    add_executable(PhysikaDspTests Tests/DspTests.cpp Source/plugin/FactoryPresets.cpp)
     target_link_libraries(PhysikaDspTests PRIVATE PhysikaDsp)
     add_test(NAME dsp COMMAND PhysikaDspTests)
 endif()

@@ -18,5 +18,8 @@ struct FactoryPreset
     std::vector<FactoryModRoute> mods;
 };
 
+/** The complete factory bank (core + extended), with the measured loudness trims applied. */
 const std::vector<FactoryPreset>& factoryPresets();
+/** The bank without loudness trims (used only by the calibration tool). */
+const std::vector<FactoryPreset>& factoryPresetsUntrimmed();
 } // namespace physika
