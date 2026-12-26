@@ -33,7 +33,8 @@
    252 extended presets were designed as compact recipes in `tools/presets/design_presets.py`
    (deliberate module/routing/parameter choices per sound) and have not been tuned by ear.
 2. **No DAW session tests.** Logic Pro, Ableton Live, Cubase, Reaper, Pro Tools (AAX is not built)
-   have not been tried; validation is by `auval`, pluginval and JUCE's VST3 host code in CI.
+   have not been tried; validation is by `auval` (passed), pluginval strictness 10 (passed on Windows,
+   macOS and Linux) and JUCE's VST3 host code in CI.
 3. Loudness: trims match the RMS of the reference programme. On very different material the level
    still varies by preset (measured spread on an unseen test signal: about -13 to +3 dB).
 4. Routing changes (lane, order, oversampling) use a 6 ms fade-out / fade-in of the wet path

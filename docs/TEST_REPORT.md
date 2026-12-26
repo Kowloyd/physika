@@ -6,7 +6,7 @@
 |---|---|---|---|---|---|---|
 | Windows x64 | Visual Studio 18 2026, MSVC 19.52 | VST3, Standalone | 9350 / 0 failed | 49280 / 0 failed | passed (44.1–192 kHz, editor 1200×800) | **SUCCESS** |
 | Linux x64 | Ubuntu 24.04, GCC | VST3, Standalone | 9350 / 0 failed | 49280 / 0 failed | passed | **SUCCESS** |
-| macOS universal | Xcode clang, arm64 + x86_64 | VST3, AU, Standalone | see the latest run in the Actions tab | | | + `auval -v aumf Phy1 Phyk` |
+| macOS universal (arm64 + x86_64) | macOS 26, AppleClang 21 | VST3, AU, Standalone (`lipo`: x86_64 arm64) | 9350 / 0 failed | 49280 / 0 failed | passed | **SUCCESS** (VST3 and AU) + `auval`: **AU VALIDATION SUCCEEDED** |
 
 Built plug-ins of each run are attached to the run as artifacts (Actions → run → *Artifacts*).
 
